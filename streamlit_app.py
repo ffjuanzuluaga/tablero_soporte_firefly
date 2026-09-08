@@ -39,8 +39,13 @@ st.sidebar.markdown("## ⚡ Firefly Support")
 st.sidebar.caption("Tablero ejecutivo de soporte")
 
 
-@st.cache_resource(show_spinner="Conectando con Odoo…")
 def get_odoo_client() -> OdooClient:
+    """Sin @st.cache_resource a propósito: ese caché guarda el objeto Python
+    en memoria del proceso y sobrevive a los redeploys de código (Streamlit
+    Cloud reutiliza el proceso en un hot-reload), así que un `OdooClient` de
+    ANTES de un cambio de código puede quedar sirviendo sin sus métodos
+    nuevos — ya nos pasó dos veces. Autenticar es una sola llamada XML-RPC
+    liviana, no vale la pena el riesgo de mantenerlo en caché."""
     try:
         s = st.secrets["odoo"]
         creds = OdooCredentials(url=s["url"], db=s["db"], username=s["username"], api_key=s["api_key"])
@@ -92,11 +97,6 @@ else:
     fetch_to = st.sidebar.date_input("Hasta", value=today)
     if st.sidebar.button("🔄 Refrescar datos", type="primary"):
         st.cache_data.clear()
-        # cache_resource (la conexión) no se invalida solo porque cambien
-        # otros archivos (p.ej. se le agrega un método a OdooClient) — solo
-        # rastrea el código de get_odoo_client() en sí. Se limpia a mano para
-        # no quedar sirviendo un cliente viejo tras un deploy de código nuevo.
-        st.cache_resource.clear()
         st.rerun()
 
     try:
